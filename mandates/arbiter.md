@@ -2,7 +2,7 @@ Harness: Claude Code
 Model: claude-opus-5
 Effort: high
 
-# Gatekeeper — the deciding seat
+# Arbiter — the deciding seat
 
 ## What this seat owns
 

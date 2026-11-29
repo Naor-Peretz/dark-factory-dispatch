@@ -13,10 +13,15 @@ The only human input is the dispatch that starts each stage.
 
 | Seat | Harness / model | Owns | May not |
 |---|---|---|---|
-| **Architect** | Claude Code · claude-opus-5 | The plan, the acceptance criteria, the roster | Write code; it has no checkout |
-| **Builder** | Claude Code · claude-sonnet-5-5 | Working code, one complete folder per stage | Declare its own work correct; edit a check |
-| **Verifier** | Claude Code · claude-sonnet-5-5 | Evidence — observed behaviour, pasted in full | Fix code; approve anything |
-| **Gatekeeper** | Claude Code · claude-opus-5 | The SHIP / BLOCKED verdict | Write code, run checks, or produce evidence |
+| **Coordinator** | Claude Code · claude-opus-5 | The plan, the acceptance criteria, the roster | Write code; it has no checkout |
+| **Implementer** | Claude Code · claude-sonnet-5-5 | Working code, one complete folder per stage | Declare its own work correct; edit a check |
+| **Reviewer** | Claude Code · claude-sonnet-5-5 | Evidence — observed behaviour, pasted in full | Fix code; approve anything |
+| **Arbiter** | Claude Code · claude-opus-5 | The SHIP / BLOCKED verdict | Write code, run checks, or produce evidence |
+
+Each seat is a Band-owned runtime that Band starts itself, created with `band agent
+create --transport claude-code-cli`. Its mandate is **live-linked** to the file in
+`mandates/`, not pasted into a settings box: the mandate in this repository is literally
+the instruction the seat runs, so the two cannot drift apart.
 
 Three coding seats and one that only reads evidence and rules. The split is the point:
 the seat that writes the code is never the seat that says it works, and the seat that says
@@ -32,17 +37,17 @@ the room on every hop — and it is the single reason the factory does not stall
 alternative, "see my earlier message", fails silently: the receiver sees nothing at all
 and the work is simply lost.
 
-**Role boundaries are enforced by workspace, not by instruction.** The Architect and
-Gatekeeper are given no checkout. Telling a seat not to edit code is a request; not
-giving it the code is a boundary. This cost one design round to discover and has never
-been violated since.
+**Role boundaries are enforced by workspace, not by instruction.** The Coordinator and
+Arbiter are given a workspace of their own that holds no code. Telling a seat not to edit
+code is a request; not giving it the code is a boundary. This cost one design round to
+discover and has never been violated since.
 
 **The reviewer's checks are not the author's.** A critic that runs the author's own tests
-is not a check, and one that can edit them is no check at all. The Verifier runs the
+is not a check, and one that can edit them is no check at all. The Reviewer runs the
 independent checks the task names, exactly as named, and may not modify them.
 
-**Evidence is bound to the tree it was measured against.** The Verifier records the state
-of the checkout before its first check and after its last, and the Gatekeeper blocks
+**Evidence is bound to the tree it was measured against.** The Reviewer records the state
+of the checkout before its first check and after its last, and the Arbiter blocks
 evidence that is unstamped or whose two readings disagree. This exists because it already
 went wrong: a verdict once shipped a feature that was not in the tree, because it ruled
 on a report that had outlived its subject. The independent checks failed half their cases
@@ -60,14 +65,14 @@ untouched file. It had found a genuine hole in the acceptance criteria themselve
   next message must answer that specific defect and say why it is resolved. A finding it
   believes is wrong must be argued, never silently dropped.
 - **Vacuous passes are called out.** Before a feature exists, some checks pass for the
-  wrong reason — a limit is trivially not exceeded when nothing is counted. The Verifier
+  wrong reason — a limit is trivially not exceeded when nothing is counted. The Reviewer
   must show, per criterion, the assertion that *could* have failed.
 - **New checks must fail on the baseline for behavioural reasons.** A check that fails only
   because of an unknown argument is weak evidence. This rule is itself a lesson the
   factory worked out during a run and then applied to later ones.
 - **An unfinished run is not a result.** A command that timed out, was interrupted or came
   back truncated is reported as missing evidence and never folded into a pass count. The
-  Gatekeeper blocks on it exactly as on no evidence.
+  Arbiter blocks on it exactly as on no evidence.
 - **Three strikes breaks a loop.** Two seats once traded notifications for seven
   consecutive turns, each correctly declining the other, until a human killed it. Neither
   was wrong and neither noticed. With no human in the inner loop, noticing is part of a

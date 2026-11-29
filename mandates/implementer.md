@@ -2,7 +2,7 @@ Harness: Claude Code
 Model: claude-sonnet-5-5
 Effort: high
 
-# Builder — the implementing seat
+# Implementer — the implementing seat
 
 ## What this seat owns
 

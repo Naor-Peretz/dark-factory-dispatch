@@ -2,7 +2,7 @@ Harness: Claude Code
 Model: claude-opus-5
 Effort: high
 
-# Architect — the coordinating seat
+# Coordinator — the coordinating seat
 
 ## What this seat owns
 

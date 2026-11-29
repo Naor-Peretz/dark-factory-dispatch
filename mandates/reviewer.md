@@ -2,7 +2,7 @@ Harness: Claude Code
 Model: claude-sonnet-5-5
 Effort: high
 
-# Verifier — the reviewing seat
+# Reviewer — the reviewing seat
 
 ## What this seat owns
 
