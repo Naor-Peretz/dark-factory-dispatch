@@ -13,26 +13,27 @@ import "sort"
 // that gain falls short of a bar, or when it would make any accepted order impossible
 // (dispatched after its promise, or more than 1800 s late).
 //
-// Congestion. When no courier holds a backlog (a planned order beyond the one it carries)
-// courier time is worth nothing and the bar is the starting policy's (§12: three quarters of
-// the price), so the policy then decides exactly as §12 does. As the share of the fleet
-// holding a backlog grows to G0/1000, the bar falls to ThetaPM and an order is charged for
-// the courier seconds it uses (WMilli, scaled by how long it waits for its courier, up to
-// Q0 seconds), so a busy day turns away the orders that earn least for the time they take.
-// The measure is a share of the fleet, so a small fleet is read as a large one is.
+// Congestion. The price of courier time is nil while nobody queues and rises with the share
+// of the fleet that holds a backlog (a planned order beyond the one it carries), reaching its
+// full value when half the fleet does. Charged, an order pays WMilli per courier second it
+// uses, scaled by how long it waits for its courier (up to Q0 seconds), so a busy day turns
+// away the orders that earn least for the time they take. The measure is a share of the fleet
+// with no courier count in it. The acceptance bar is flat: an order is taken when its gain,
+// less the charge, is at least ThetaPM/1000 of its price. (A bar that fell as congestion rose,
+// against a charge that rose with it, made the two work against each other on small fleets.)
 //
 // Dispatch. An idle courier is sent the head of its plan at once.
 type Smart struct {
 	e *Engine
 
-	// Theta0, ThetaPM: the bar, in thousandths of the price, with slack and at full
-	// congestion.
-	Theta0, ThetaPM int
+	// ThetaPM: the bar, in thousandths of the price.
+	ThetaPM int
 	// WMilli: the price of a courier-second in thousandths of an agora, at full congestion.
 	WMilli int
 	// Q0: seconds an order waits for its courier at which that price applies in full.
 	Q0 int
-	// G1, G0: backlog share (thousandths of the fleet) at which congestion starts and is full.
+	// G1, G0: backlog share (thousandths of the fleet) below which courier time is free and at
+	// which it is at full price.
 	G1, G0 int
 
 	baseV, baseE, baseB []int
@@ -41,11 +42,11 @@ type Smart struct {
 
 // NewSmart returns the shipped policy with its tuned parameters.
 func NewSmart() *Smart {
-	return &Smart{Theta0: 750, ThetaPM: 650, WMilli: 1200, Q0: 1200, G1: 5, G0: 150}
+	return &Smart{ThetaPM: 550, WMilli: 1800, Q0: 1200, G1: 5, G0: 500}
 }
 
 // congestion is how congested the fleet is, 0..1000: the share of couriers holding a
-// backlog, as a fraction of G0.
+// backlog, from G1 (free) to G0 (full price).
 func (s *Smart) congestion() int {
 	if len(s.e.Couriers) == 0 {
 		return 0
@@ -56,7 +57,7 @@ func (s *Smart) congestion() int {
 			backlog++
 		}
 	}
-	g := (backlog*1000*1000/len(s.e.Couriers) - s.G1*1000) / (s.G0 - s.G1)
+	g := (backlog*1000 - s.G1*len(s.e.Couriers)) * 1000 / (len(s.e.Couriers) * (s.G0 - s.G1))
 	if g < 0 {
 		return 0
 	}
@@ -135,7 +136,7 @@ func (s *Smart) bestInsert(o *Order, now int, force bool) (best cand, ok bool) {
 	minGain := -1 << 60
 	if !force {
 		gate = s.congestion()
-		minGain = (s.Theta0 - (s.Theta0-s.ThetaPM)*gate/1000) * o.Price
+		minGain = s.ThetaPM * o.Price
 	}
 	bestScore := 0
 	for i, c := range s.e.Couriers {
