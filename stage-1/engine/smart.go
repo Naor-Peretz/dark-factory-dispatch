@@ -9,23 +9,31 @@ import "sort"
 // couriers move deterministically (spec §7): from when and where a courier is next free it
 // travels to the restaurant, waits for the food, carries it, and so on down the plan.
 //
-// Admission. An order goes where it raises the value of the plans most. It is refused when
-// that gain, less the price of the courier time it would use, is under a fraction of its
-// price, and also when it would make any accepted order impossible (dispatched after its
-// promise, or more than 1800 s late). Courier time costs nothing while couriers are idle and
-// its full price when the order would wait Q0 seconds or more for its courier, so a busy
-// day turns away the orders that earn least for the time they take.
+// Admission. An order goes where it raises the value of the plans most, and is refused when
+// that gain falls short of a bar, or when it would make any accepted order impossible
+// (dispatched after its promise, or more than 1800 s late).
+//
+// Congestion. When no courier holds a backlog (a planned order beyond the one it carries)
+// courier time is worth nothing and the bar is the starting policy's (§12: three quarters of
+// the price), so the policy then decides exactly as §12 does. As the share of the fleet
+// holding a backlog grows to G0/1000, the bar falls to ThetaPM and an order is charged for
+// the courier seconds it uses (WMilli, scaled by how long it waits for its courier, up to
+// Q0 seconds), so a busy day turns away the orders that earn least for the time they take.
+// The measure is a share of the fleet, so a small fleet is read as a large one is.
 //
 // Dispatch. An idle courier is sent the head of its plan at once.
 type Smart struct {
 	e *Engine
 
-	// ThetaPM: an order's net gain must be at least ThetaPM/1000 of its price.
-	ThetaPM int
+	// Theta0, ThetaPM: the bar, in thousandths of the price, with slack and at full
+	// congestion.
+	Theta0, ThetaPM int
 	// WMilli: the price of a courier-second in thousandths of an agora, at full congestion.
 	WMilli int
 	// Q0: seconds an order waits for its courier at which that price applies in full.
 	Q0 int
+	// G1, G0: backlog share (thousandths of the fleet) at which congestion starts and is full.
+	G1, G0 int
 
 	baseV, baseE, baseB []int
 	lastTs              int // when the courier was free to start the inserted order (set by run)
@@ -33,7 +41,29 @@ type Smart struct {
 
 // NewSmart returns the shipped policy with its tuned parameters.
 func NewSmart() *Smart {
-	return &Smart{ThetaPM: 700, WMilli: 1200, Q0: 1200}
+	return &Smart{Theta0: 750, ThetaPM: 650, WMilli: 1200, Q0: 1200, G1: 5, G0: 150}
+}
+
+// congestion is how congested the fleet is, 0..1000: the share of couriers holding a
+// backlog, as a fraction of G0.
+func (s *Smart) congestion() int {
+	if len(s.e.Couriers) == 0 {
+		return 0
+	}
+	backlog := 0
+	for _, c := range s.e.Couriers {
+		if len(c.Plan) > 0 {
+			backlog++
+		}
+	}
+	g := (backlog*1000*1000/len(s.e.Couriers) - s.G1*1000) / (s.G0 - s.G1)
+	if g < 0 {
+		return 0
+	}
+	if g > 1000 {
+		return 1000
+	}
+	return g
 }
 
 func (s *Smart) start(c *Courier, now int) (int, Loc) {
@@ -101,9 +131,11 @@ type cand struct {
 // bestInsert finds the best place for o. With force the order is placed even if it is a
 // poor fit (used when plans are rebuilt); otherwise the place must clear the admission bar.
 func (s *Smart) bestInsert(o *Order, now int, force bool) (best cand, ok bool) {
-	minGain := s.ThetaPM * o.Price
-	if force {
-		minGain = -1 << 60
+	gate := 1000
+	minGain := -1 << 60
+	if !force {
+		gate = s.congestion()
+		minGain = (s.Theta0 - (s.Theta0-s.ThetaPM)*gate/1000) * o.Price
 	}
 	bestScore := 0
 	for i, c := range s.e.Couriers {
@@ -112,7 +144,7 @@ func (s *Smart) bestInsert(o *Order, now int, force bool) (best cand, ok bool) {
 			if bad > s.baseB[i] && !force {
 				continue
 			}
-			w := s.WMilli
+			w := s.WMilli * gate / 1000
 			if q := s.lastTs - now; q < s.Q0 {
 				w = w * q / s.Q0
 			}
@@ -181,6 +213,7 @@ func (s *Smart) Decide(now int) []Pair {
 	var out []Pair
 	idle := 0
 	var overdue []*Order
+	used := map[*Courier]bool{}
 	for _, c := range e.Couriers {
 		if c.Order == nil {
 			if len(c.Plan) > 0 {
@@ -207,7 +240,6 @@ func (s *Smart) Decide(now int) []Pair {
 		}
 		return overdue[i].Seq < overdue[j].Seq
 	})
-	used := map[*Courier]bool{}
 	for _, o := range overdue {
 		var bc *Courier
 		bd := 0
