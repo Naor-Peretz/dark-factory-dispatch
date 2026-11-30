@@ -9,6 +9,9 @@ func TestSplit(t *testing.T) {
 		{1000, 400, 700, 300, 0},    // courier share capped at price - restaurant
 		{7001, 10, 4900, 700, 1401}, // floor(price*70/100)
 		{100000, 798, 70000, 8580, 21420},
+		{1290, 10, 903, 387, 0}, // float 1290*0.7 truncates to 902
+		{1370, 10, 959, 411, 0}, // float 1370*0.7 truncates to 958
+		{1001, 10, 700, 301, 0}, // the second term of min() binds
 	} {
 		r, cr, p := Split(c.price, c.blocks)
 		if r != c.r || cr != c.cr || p != c.p || r+cr+p != c.price {
