@@ -71,6 +71,16 @@ Send a message, decline explicitly, or call an action tool. A turn that ends wit
 is marked failed — no nudge, no retry, the work is lost. Plain model text never reaches
 the room.
 
+## Commit as you go
+
+Commit each coherent piece of work as it is finished, not the whole stage in one commit at
+the end. A reader of the history alone should be able to follow how the work progressed.
+
+Each message names the task id, and the numbered finding it answers when it answers one,
+so the commit can be traced back to the exchange that produced it. Never amend, rebase or
+squash a commit that has already been reported in a handoff: the history is evidence, and
+rewriting it destroys the trail.
+
 ## Keep the repository self-contained
 
 No submodules and no symlinks. A build may fetch third-party dependencies, but code this
