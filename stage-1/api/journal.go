@@ -152,6 +152,6 @@ func (j *Journal) flusher() {
 	}
 }
 
-// compact removes any newline from b (JSON never needs one outside strings, and strings
+// oneLine removes any newline from b (JSON never needs one outside strings, and strings
 // escape theirs), so a record is always one line.
 func oneLine(b []byte) []byte { return bytes.ReplaceAll(b, []byte{'\n'}, nil) }

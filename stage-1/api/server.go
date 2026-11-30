@@ -308,15 +308,14 @@ func (s *Server) reset(body []byte) result {
 	return result{204, nil}
 }
 
+// compactJSON re-encodes a body that has already been validated as one compact line.
 func compactJSON(b []byte) []byte {
-	var buf strings.Builder
 	v, ok := parseJSON(b)
 	if !ok {
 		return []byte("null")
 	}
 	out, _ := json.Marshal(v)
-	buf.Write(out)
-	return []byte(buf.String())
+	return out
 }
 
 // ---- helpers for the three mutating requests ----
