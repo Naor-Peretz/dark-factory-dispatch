@@ -33,7 +33,7 @@ type Smart struct {
 
 // NewSmart returns the shipped policy with its tuned parameters.
 func NewSmart() *Smart {
-	return &Smart{ThetaPM: 650, WMilli: 1000, Q0: 1200}
+	return &Smart{ThetaPM: 700, WMilli: 1200, Q0: 1200}
 }
 
 func (s *Smart) start(c *Courier, now int) (int, Loc) {
