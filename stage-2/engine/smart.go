@@ -40,6 +40,9 @@ type Smart struct {
 	G1, G0 int
 	// L1, L0: the same for the load (orders held over fleet capacity).
 	L1, L0 int
+	// NoReorder turns off the reordering of a reporting courier's remaining stops (the
+	// starting policy keeps the plan's order).
+	NoReorder bool
 
 	baseV, baseE, baseB []int
 	lastTs              int // when the courier was free to leave for the inserted pickup
@@ -55,7 +58,7 @@ func NewSmart() *Smart {
 // is free after it, and how many things make it impossible.
 func (s *Smart) walk(c *Courier, now int, ins *Order, pi, di int) (val, end, bad int) {
 	t, loc := now, c.Loc
-	if len(c.Route) > 0 {
+	if c.OnWay {
 		t = c.LeftAt
 	}
 	hold := len(c.Held)
@@ -171,7 +174,7 @@ func (s *Smart) bestInsert(o *Order, now int, force bool) (best cand, ok bool) {
 	bestScore := 0
 	for i, c := range s.e.Couriers {
 		lo := 0
-		if len(c.Route) > 0 {
+		if c.OnWay {
 			lo = 1
 		}
 		n := len(c.Plan)
@@ -274,10 +277,77 @@ func (s *Smart) Advance(c *Courier) {
 	}
 }
 
+// planOK reports whether every order in stops has its pickup before its dropoff.
+func planOK(stops []Stop) bool {
+	picked := map[*Order]bool{}
+	for _, st := range stops {
+		if st.Pickup {
+			picked[st.O] = true
+		} else if st.O.Status == Placed || st.O.Status == Dispatched {
+			if !picked[st.O] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// reorder improves the order of the stops of a courier that has not left yet (the one whose
+// report is being answered): it moves single stops while that raises the plan's value, or
+// shortens it at the same value, without making the plan impossible.
+func (s *Smart) reorder(c *Courier, now int) {
+	n := len(c.Plan)
+	if n < 3 {
+		return
+	}
+	orig := c.Plan
+	best := append([]Stop(nil), orig...)
+	c.Plan = best
+	bv, be, bb := s.walk(c, now, nil, -1, -1)
+	for round := 0; round < 3; round++ {
+		improved := false
+		for i := 0; i < n; i++ {
+			st := best[i]
+			for j := 0; j < n; j++ {
+				if j == i {
+					continue
+				}
+				cand := make([]Stop, 0, n)
+				for k, x := range best {
+					if k != i {
+						cand = append(cand, x)
+					}
+				}
+				cand = append(cand, Stop{})
+				copy(cand[j+1:], cand[j:])
+				cand[j] = st
+				if !planOK(cand) {
+					continue
+				}
+				c.Plan = cand
+				v, e, b := s.walk(c, now, nil, -1, -1)
+				if b <= bb && (v > bv || (v == bv && e < be)) {
+					best, bv, be, bb = cand, v, e, b
+					improved = true
+					break
+				}
+			}
+			c.Plan = best
+		}
+		if !improved {
+			break
+		}
+	}
+	c.Plan = best
+}
+
 // Decide dispatches planned orders to couriers with room and returns the routes that follow.
 func (s *Smart) Decide(now int, own *Courier) ([]Pair, []RouteUpdate) {
 	var pairs []Pair
 	var ups []RouteUpdate
+	if own != nil && !s.NoReorder {
+		s.reorder(own, now)
+	}
 	for _, c := range s.e.Couriers {
 		var sent []*Order
 		for len(c.Held)+len(sent) < c.Cap {
@@ -294,7 +364,7 @@ func (s *Smart) Decide(now int, own *Courier) ([]Pair, []RouteUpdate) {
 			sent = append(sent, next)
 			pairs = append(pairs, Pair{c, next})
 		}
-		if len(sent) == 0 {
+		if len(sent) == 0 && c != own {
 			continue
 		}
 		desired := make([]Stop, 0, len(c.Route)+2*len(sent))
