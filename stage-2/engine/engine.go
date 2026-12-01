@@ -649,11 +649,12 @@ func (e *Engine) decide(at int, own *Courier) Outcome {
 		e.setRoute(c, ru.Stops, at)
 		out.Routes = append(out.Routes, ru)
 	}
-	// Invariant 4: never leave a courier idle while an order is undispatched past its promise.
+	// Invariant 4: never leave a courier idle while an order is undispatched at or past its promise
+	// (non-strict: firing on the tick the promise falls on costs nothing and buys a tick of margin).
 	for {
 		var best *Order
 		for o := range e.waiting {
-			if o.PromisedBy < at && (best == nil || o.Seq < best.Seq) {
+			if o.PromisedBy <= at && (best == nil || o.Seq < best.Seq) {
 				best = o
 			}
 		}

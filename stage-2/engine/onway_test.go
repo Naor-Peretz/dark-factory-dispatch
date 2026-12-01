@@ -106,3 +106,28 @@ func TestOwnReportReordersRoute(t *testing.T) {
 		t.Fatal("reordered route is not valid")
 	}
 }
+
+// lazy never dispatches: only the engine's invariant-4 guard can send a courier.
+type lazy struct{ *Smart }
+
+func (l lazy) Decide(now int, own *Courier) ([]Pair, []RouteUpdate) { return nil, nil }
+
+// The guard fires on the tick at which promised_by falls, not one tick later, and not before.
+func TestInvariantFourFiresAtPromise(t *testing.T) {
+	e := New(lazy{NewSmart()})
+	cfg := Config{OpsToken: "ops", Restaurants: []RestCfg{{"r1", Loc{100, 100}, 600}},
+		Couriers: []CourierCfg{{"a", Loc{90, 100}, "A", 1}}, Customers: []CustomerCfg{{"u1", "t"}}}
+	e.Reset(cfg, 1)
+	o, out, ok := e.Place("u1", e.Rests["r1"], Loc{110, 100}, 8400, 0)
+	if !ok || len(out.Pairs) != 0 {
+		t.Fatalf("setup: ok %v pairs %d", ok, len(out.Pairs))
+	}
+	e.MaxAt = o.PromisedBy - 1
+	if out := e.Tick(o.PromisedBy - 1); len(out.Pairs) != 0 {
+		t.Fatal("guard fired before the promise")
+	}
+	e.MaxAt = o.PromisedBy
+	if out := e.Tick(o.PromisedBy); len(out.Pairs) != 1 {
+		t.Fatalf("guard did not fire at promised_by (%d): %d dispatches", o.PromisedBy, len(out.Pairs))
+	}
+}
