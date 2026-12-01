@@ -15,12 +15,14 @@ package engine
 // promise, or an order more than 1800 s late). A courier already on its way keeps its next
 // stop: nothing is planned before it.
 //
-// Congestion. The price of courier time is nil while nobody queues and rises with the share of
-// the fleet that holds a planned order it has no room to carry yet, reaching its full value
-// when half the fleet does. Charged, an order pays WMilli per courier second it uses, scaled by
-// how long it waits for its courier (up to Q0 seconds), so a busy day turns away the orders
-// that earn least for the time they take. The measure is a share of the fleet with no courier
-// count in it, and the acceptance bar is flat.
+// Congestion. The price of courier time is nil while the fleet has room and rises with how full
+// it is: the larger of (a) the share of couriers holding a planned order they have no room to
+// carry yet (from G1 to G0 thousandths of the fleet) and (b) the load, the orders held over the
+// capacity of the whole fleet (from L1 to L0 thousandths). Charged, an order pays WMilli per
+// courier second it uses, scaled by how long it waits for its courier (up to Q0 seconds), so a
+// busy day turns away the orders that earn least for the time they take. Both measures are
+// shares of the fleet with no courier count in them (the load counts capacity slots, so a
+// courier that can carry four weighs four), and the acceptance bar is flat.
 //
 // Dispatch. A courier with room is sent the planned orders whose pickups come first in its
 // plan, at once; its route becomes the plan's stops for the orders it then holds.
@@ -33,9 +35,11 @@ type Smart struct {
 	WMilli int
 	// Q0: seconds an order waits for its courier at which that price applies in full.
 	Q0 int
-	// G1, G0: share of the fleet (thousandths) below which courier time is free and at which
-	// it is at full price.
+	// G1, G0: share of the fleet with a backlog (thousandths) below which courier time is free
+	// and at which it is at full price.
 	G1, G0 int
+	// L1, L0: the same for the load (orders held over fleet capacity).
+	L1, L0 int
 
 	baseV, baseE, baseB []int
 	lastTs              int // when the courier was free to leave for the inserted pickup
@@ -43,7 +47,7 @@ type Smart struct {
 
 // NewSmart returns the shipped policy with its tuned parameters.
 func NewSmart() *Smart {
-	return &Smart{ThetaPM: 550, WMilli: 1800, Q0: 1200, G1: 5, G0: 500}
+	return &Smart{ThetaPM: 550, WMilli: 1800, Q0: 1200, G1: 5, G0: 500, L1: 200, L0: 700}
 }
 
 // walk runs courier c through its plan, with the pickup and dropoff of ins (if any) inserted
@@ -113,8 +117,7 @@ func (s *Smart) bases(now int) {
 	}
 }
 
-// congestion is how congested the fleet is, 0..1000: the share of couriers with a planned
-// order not yet dispatched, from G1 (free) to G0 (full price).
+// congestion is how congested the fleet is, 0..1000: 0 is free courier time, 1000 full price.
 func (s *Smart) congestion() int {
 	if len(s.e.Couriers) == 0 {
 		return 0
@@ -128,14 +131,27 @@ func (s *Smart) congestion() int {
 			}
 		}
 	}
-	g := (backlog*1000 - s.G1*len(s.e.Couriers)) * 1000 / (len(s.e.Couriers) * (s.G0 - s.G1))
-	if g < 0 {
-		return 0
+	g := clamp((backlog*1000-s.G1*len(s.e.Couriers))*1000/(len(s.e.Couriers)*(s.G0-s.G1)), 0, 1000)
+	held, slots := 0, 0
+	for _, c := range s.e.Couriers {
+		held += len(c.Held)
+		slots += c.Cap
 	}
-	if g > 1000 {
-		return 1000
+	l := clamp((held*1000/slots-s.L1)*1000/(s.L0-s.L1), 0, 1000)
+	if l > g {
+		return l
 	}
 	return g
+}
+
+func clamp(v, lo, hi int) int {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
 }
 
 type cand struct {
