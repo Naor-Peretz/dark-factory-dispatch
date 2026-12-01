@@ -1,11 +1,11 @@
-# Dispatch — stage 1: build and run
+# Dispatch — stage 2: build and run
 
 The service is a single Go binary (standard library only) behind a `Dockerfile`; there is
 nothing to install or configure by hand.
 
 ```sh
-docker build -t dispatch-s1 .
-docker run -d --cpus 2 --memory 3g -e PORT=8080 -p 127.0.0.1:18080:8080 dispatch-s1
+docker build -t dispatch-s2 .
+docker run -d --cpus 2 --memory 3g -e PORT=8080 -p 127.0.0.1:18080:8080 dispatch-s2
 curl -s http://127.0.0.1:18080/health        # {"status":"ok"}
 ```
 
@@ -17,3 +17,8 @@ curl -s http://127.0.0.1:18080/health        # {"status":"ok"}
 * Nothing is fetched at run time; the image needs no network.
 
 To run without Docker: `go build -o dispatch . && DATA_DIR=/tmp/dispatch ./dispatch`.
+
+Stage 2 adds, on the same image and port: couriers with a `capacity` (1–4) and a `routes` array on
+every order, report and tick response; `as_of` on reads; `GET /couriers` (ops token);
+`GET /console` (one self-contained page, no external requests; open it, paste the ops token,
+press load). `POST /_test/import` also accepts a stage-1 export.
