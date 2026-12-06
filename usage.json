@@ -1,0 +1,24 @@
+{
+  "workspace": "/home/naor/tlv-buildathon/band-work",
+  "sessions": 8,
+  "models": {
+    "claude-sonnet-5-5": {
+      "input": 1088,
+      "cache_write": 3034658,
+      "cache_read": 186566982,
+      "output": 712790,
+      "first": "2026-11-29T22:53:10.776Z",
+      "last": "2026-12-01T12:37:04.954Z",
+      "sessions": 3
+    },
+    "claude-opus-5": {
+      "input": 1162,
+      "cache_write": 4182857,
+      "cache_read": 226139346,
+      "output": 1071235,
+      "first": "2026-11-29T22:52:53.763Z",
+      "last": "2026-12-01T12:36:10.072Z",
+      "sessions": 5
+    }
+  }
+}
