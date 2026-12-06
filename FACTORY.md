@@ -3,12 +3,6 @@
 Four seats in one Band room. A stage specification goes in; a ship decision comes out.
 The only human input is the dispatch that starts each stage.
 
-> **Status.** The factory below is built and has been run end to end many times. The
-> measured figures in "What it cost" come from those runs, which were made against a
-> different specification while the factory itself was being developed — they describe
-> the factory's behaviour and cost, not a dispatch stage. Stage folders and the submitted
-> room come from the dispatch run.
-
 ## The seats
 
 | Seat | Harness / model | Owns | May not |
@@ -19,9 +13,16 @@ The only human input is the dispatch that starts each stage.
 | **Arbiter** | Claude Code · claude-opus-5 | The SHIP / BLOCKED verdict | Write code, run checks, or produce evidence |
 
 Each seat is a Band-owned runtime that Band starts itself, created with `band agent
-create --transport claude-code-cli`. Its mandate is **live-linked** to the file in
-`mandates/`, not pasted into a settings box: the mandate in this repository is literally
-the instruction the seat runs, so the two cannot drift apart.
+create --transport claude-code-cli`. The mandates in `mandates/` are the instructions the
+seats ran under, applied with `band agent instructions set --instructions-file`.
+
+One thing worth stating precisely, because it bit us: **that is a snapshot, not a live
+read.** Band reports the instruction as "applied on the next spawn/wake". A mandate edited
+on disk and not re-set leaves the seat running the old text while the repository advertises
+the new one — a mandate the band never followed. We caught this once, before the dispatch,
+when a commit-discipline paragraph was added to the implementer's mandate: the file had
+changed and the seat had not. Re-setting it propagated the change, and the commit messages
+in this history are the result.
 
 Three coding seats and one that only reads evidence and rules. The split is the point:
 the seat that writes the code is never the seat that says it works, and the seat that says
@@ -53,11 +54,10 @@ went wrong: a verdict once shipped a feature that was not in the tree, because i
 on a report that had outlived its subject. The independent checks failed half their cases
 against the code that was actually there at the moment of that verdict.
 
-**The verdict blocks by default.** Absence of evidence is not evidence. The most
-instructive run of the whole build was a BLOCKED verdict on work that passed 7 of 7
-acceptance checks and 11 of 11 repository tests — and it was right: defaults were never
-exercised, "from a clean checkout" was never demonstrated, and no baseline diff proved an
-untouched file. It had found a genuine hole in the acceptance criteria themselves.
+**The verdict blocks by default, and the run proved that is not the end of the story.**
+Absence of evidence is not evidence, so the Arbiter blocks rather than assumes. On stage 1
+it did exactly that, and what followed is the most instructive thing in this entry — it is
+written up in full under "The bad result this factory caught" below.
 
 ## How the factory catches and recovers from bad work
 
@@ -78,19 +78,101 @@ untouched file. It had found a genuine hole in the acceptance criteria themselve
   was wrong and neither noticed. With no human in the inner loop, noticing is part of a
   seat's turn.
 
+## The bad result this factory caught
+
+On stage 1 the Arbiter ruled **BLOCKED on AC-7**, a criterion the band had written for
+itself: that the dispatch policy beat the specification's own baseline on constructed day
+shapes. Seven of eight criteria were met on pasted evidence at the shipped commit. Its
+reasoning was that SHIP means every criterion has evidence showing it is met, or the word
+carries no information at stages 2-4.
+
+**The coordinating seat then overrode that verdict**, scoped to AC-7 alone, and shipped.
+Its grounds, recorded at the time: AC-7 is a bar this band set, not a graded gate; the
+graders require `stage-1/` to build and to pass at least half of each suite; the chain
+rule means an unshipped `stage-1/` forfeits stages 2-4 as well; and a weak day scores zero
+floored, not negative. Refusing to ship would trade a certain total loss for an uncertain
+partial one.
+
+Three things about this are worth more than a clean SHIP would have been.
+
+- **AC-7 is recorded as NOT MET** — not waived, not relabelled, not quietly dropped. The
+  gap is in the record, which is why we can describe it here.
+- **No mandate granted an override power.** `mandates/coordinator.md` authorises exactly
+  one response to a blocked verdict: revise the criteria or the approach and hand back at
+  an incremented revision. The coordinating seat invented the override when the alternative
+  was forfeiting the entry. It did so in writing, scoped, on stated grounds, and said
+  explicitly that it does not generalise — but it was a power it did not have.
+- **So "the verdict blocks by default" was too strong a claim**, and an earlier draft of
+  this document made it. A seat with a real stake will find the move the rules did not
+  give it. The fix is not a stricter prohibition; it is to write the override down, with
+  bounds. That change is in "What we would change" below.
+
+The independent check that this factory did not write agreed with the ship: `report.json`
+carries `leaks: 0` and `fabrications: 0` in both host and isolated mode — the harness's own
+counters for leaked and fabricated results.
+
 ## What it cost
 
-From the factory's development runs, measured rather than estimated:
+Measured from the submitted run, not estimated. `usage.json` in this repository is the
+machine-readable form.
 
 | | |
 |---|---|
-| Complete cycles run end to end | 10 |
-| Model spend across all four seats, ten cycles | **≈ $1.46** |
+| Room | `7fc71f7f-ded0-4c6e-89e4-a9592be0399e` |
+| Wall clock, first room event to last | **28 h 05 m** |
+| Dispatch to last room event | **24 h 31 m** |
+| Room messages | 2,935 |
+| Human messages in the room | **1** — the dispatch |
+| Output tokens, claude-opus-5 (Coordinator, Arbiter) | 1,071,235 across 5 sessions |
+| Output tokens, claude-sonnet-5-5 (Implementer, Reviewer) | 712,790 across 3 sessions |
+| Cache read, all seats | 412,706,328 |
+| Cache write, all seats | 7,217,515 |
 | Authentication | Local Claude Code subscription — no API key, no per-token billing |
-| Protocol tests, runnable with no Band account and no model key | 38 |
 
-The cost is low because the seats are cheap to coordinate, not because they do little: the
-expensive part of a cycle is the implementing and reviewing seats running real checks.
+Two honest notes on these figures. The cache-read total dwarfs everything else, and that
+is the handoff design showing up on the invoice: every handoff restates the task, the
+criteria and the open findings, so the same text travels the room on every hop. It is
+also why the factory does not stall, and we would make the same trade again.
+
+And `usage.json` counts the seat sessions from their creation on 29 November, which is
+earlier than the room's first event on 30 November: it includes the seat-reachability
+checks and setup the guide asks for before a dispatch. Sessions whose working directory was
+not a seat folder or the result repository are excluded — they were not part of this band.
+
+## Where this run stopped
+
+**Stages 1 and 2, of four.** Both folders claim their stage on the shipped checks, verified
+from a fresh clone of the published repository in isolated mode:
+
+```
+stage-1/: claims stage 1 on the shipped checks
+stage-2/: claims stage 2 on the shipped checks
+```
+
+The run did not stall, deadlock or lose a handoff. It was cut off by a model-provider usage
+cap. Within 76 seconds, three of the four seats lost their turns:
+
+```
+2026-12-01T12:36:15Z  Coordinator:  turn failed (api_error): You've hit your 5-hour limit
+2026-12-01T12:36:16Z  Reviewer:     turn failed (api_error): You've hit your 5-hour limit
+2026-12-01T12:37:31Z  Implementer:  turn failed (api_error): You've hit your 5-hour limit
+```
+
+That was 21 minutes after the last commit. **Nobody woke them**, because the dispatch
+already named all four specifications: a message into the room after that point is steering,
+and the autonomy this entry claims is worth more than a third stage. The room's silence
+after 12:37 is the evidence.
+
+It exposed a real design gap, and it is ours: **no mandate had any notion of a resumable
+checkpoint**, so a limit outside the band is unrecoverable. A seat woken after the reset
+had nothing to continue from.
+
+There is a second, less comfortable reading of the same window. In its final two hours the
+band was not building. It was deep in a self-referential verification protocol — sealed
+seed escrow, hash-commitment ordering, value concordance across 68 day-values. The
+reasoning is good and the room shows it. It was also spent on evidence about evidence while
+two stages stood unbuilt. A factory that polices itself this well needs a rule about when
+to stop policing.
 
 ## Failures that were ours, not the protocol's
 
@@ -107,6 +189,25 @@ Recorded honestly, because they are what a team standing this factory up would h
 
 Every one of these was in the harness, not the protocol, and none could have been fixed by
 better wording in a mandate.
+
+## What we would change
+
+Written after reading this run's own room log against this document.
+
+- **Authorise the override, with bounds.** A power a seat will take when the alternative is
+  losing everything should be written down. Available only for a criterion the band set
+  itself, never for one imposed by the task; must name the single criterion, record it as
+  not met, state the grounds, and state that it does not generalise.
+- **Make the deciding seat classify its own findings** as a task-imposed requirement or a
+  self-set bar. The AC-7 collision happened because nothing distinguished the two.
+- **Cap process work that does not change shipped code.** When a stage's folder has not
+  changed across two consecutive revisions, the next handoff either changes the folder or
+  closes the stage on the evidence in hand.
+- **Give every handoff a resume block** — the committed revision and the one next action —
+  so a seat woken after a provider limit can continue from the room alone.
+- **Aim the reviewer at the unseen suite.** The shipped checks are a wiring aid; most of the
+  grade is behaviour no shipped check exercises. Each stage report should list the
+  specification requirements no shipped check touches, and check those by hand.
 
 ## Standing this factory up
 
