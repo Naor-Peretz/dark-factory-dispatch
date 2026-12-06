@@ -32,3 +32,10 @@ seat being clever:
    evidence it can see. Absence of evidence is not evidence, and it blocks by default.
 
 Take the room out of this and none of it works.
+
+## Who wrote the code
+
+Every commit carries one Git identity, which is a mistake of mine, not a sign the code was
+hand-written. `COMMIT-TRAIL.md` maps each of the thirteen code commits to the seat that
+wrote it and to the room message that named it. `FACTORY.md` explains why it was not
+repaired.

@@ -204,8 +204,9 @@ themselves — the repair would destroy the very evidence it was meant to suppor
 
 What carries the claim instead is the room. **All thirteen code commits are named, by SHA,
 in messages the seats posted as they worked**: the coordinator's stage reports list them
-in order, and each one sits downstream of the handoff that asked for it. That is the trail
-the guide actually asks for — a commit traceable to the discussion that produced it — and
+in order, and each one sits downstream of the handoff that asked for it. `COMMIT-TRAIL.md`
+publishes that mapping row by row, with the message id for each commit so it can be checked
+against the export. That is the trail the guide actually asks for — a commit traceable to the discussion that produced it — and
 it survives the identity mistake. A team standing this factory up should still set the
 identities on day one, because the trail should not have to do this much work.
 
