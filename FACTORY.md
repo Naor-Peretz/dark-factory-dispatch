@@ -199,7 +199,7 @@ hand-built.
 
 I am not fixing it, and the reason is itself a rule: the history the seats made must be
 pushed without amending, rebasing or squashing. Rewriting the author fields would change
-every SHA, and twenty-four of those SHAs are quoted inside `room.json` by the seats
+every SHA, and sixteen of those SHAs are quoted inside `room.json` by the seats
 themselves — the repair would destroy the very evidence it was meant to support.
 
 What carries the claim instead is the room. **All thirteen code commits are named, by SHA,

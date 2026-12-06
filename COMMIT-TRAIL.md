@@ -6,7 +6,7 @@ human for work the band did. The guide asks for a Git identity per seat; I did n
 That mistake is recorded in `FACTORY.md` under *Failures that were ours*.
 
 It cannot be repaired. The history the seats made has to be pushed without amending or
-rebasing, and twenty-four of these SHAs are quoted inside `room.json` by the seats
+rebasing, and sixteen of these SHAs are quoted inside `room.json` by the seats
 themselves — rewriting the author fields would change every SHA and break the citations.
 
 So here is the mapping the author field should have carried. **Every commit below was first
