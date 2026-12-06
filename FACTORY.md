@@ -190,6 +190,25 @@ Recorded honestly, because they are what a team standing this factory up would h
 Every one of these was in the harness, not the protocol, and none could have been fixed by
 better wording in a mandate.
 
+**And one that was mine, not the harness's: the seats share a Git identity.** The guide
+asks you to configure a Git name and email for each seat. I did not. Every seat ran as a
+process on my machine and inherited my global Git config, so all eighteen commits —
+including the thirteen under `stage-1/` and `stage-2/` that the implementing seat wrote —
+carry my name in the author field. Read the `git log` alone and this submission looks
+hand-built.
+
+I am not fixing it, and the reason is itself a rule: the history the seats made must be
+pushed without amending, rebasing or squashing. Rewriting the author fields would change
+every SHA, and twenty-four of those SHAs are quoted inside `room.json` by the seats
+themselves — the repair would destroy the very evidence it was meant to support.
+
+What carries the claim instead is the room. **All thirteen code commits are named, by SHA,
+in messages the seats posted as they worked**: the coordinator's stage reports list them
+in order, and each one sits downstream of the handoff that asked for it. That is the trail
+the guide actually asks for — a commit traceable to the discussion that produced it — and
+it survives the identity mistake. A team standing this factory up should still set the
+identities on day one, because the trail should not have to do this much work.
+
 ## What we would change
 
 Written after reading this run's own room log against this document.
